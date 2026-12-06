@@ -1,14 +1,14 @@
 # EmployeeHub production deployment report
 
-Status on 6 December 2026 — deployment in progress, awaiting repository selection and authenticated hosting configuration.
+Status on 6 December 2026 — release commit 647511e published on main. Hosted CI passed. Public application verification is pending.
 
 | Item | Status |
 | --- | --- |
-| Frontend URL | Pending Vercel deployment |
+| Frontend URL | [Existing Vercel domain](https://employee-management-app-mauve-ten.vercel.app) serves the prior application. The build for 647511e failed. |
 | Backend URL | Pending Render deployment |
-| Database | Atlas Free cluster pending configuration and live transaction check |
-| GitHub and hosted CI | Local main branch initialized. Remote selection pending. |
-| Public HTTPS verification | Pending. The local audit results are recorded separately in FINAL_PORTFOLIO_AUDIT.md. |
+| Database | Dedicated EmployeeHub project, Cluster0, Atlas Free in AWS Mumbai. Database credential, network allowlist and live transaction verification pending. |
+| GitHub and hosted CI | Pushed 647511e to [main](https://github.com/MohseenAH/employee-management-app). [Hosted CI passed](https://github.com/MohseenAH/employee-management-app/actions/runs/47612626763). |
+| Public HTTPS verification | Existing domain returned 200 at / with the previous title and 404 at /app/reports and /api/openapi.json. The local audit results are recorded separately in FINAL_PORTFOLIO_AUDIT.md. |
 
 ## Hosting selection and cost controls
 
@@ -49,7 +49,8 @@ In Atlas, use an application database user and allow the Render service's listed
 | Git exclusions | Local environments, Vercel metadata, cache and build output are ignored |
 | Documentation images | All 12 screenshot files are present |
 | Client production build and lint | Passed after configurable timeout change |
-| Provider deployment, hosted CI and public workflows | Pending |
+| Hosted workflow | GitHub Actions completed successfully for the release commit |
+| Public workflows | Blocked by the failed Vercel build and pending Render/Atlas connection |
 
 Before publishing live links, record the actual results for landing and deep links, all three demo roles, refresh restoration, cookie flags, CORS/CSRF rejection, employee create/edit, attendance corrections, employee leave submission and independent approval, transactional rollback, isolation, one-hour expiry and TTL cleanup, mobile layout, API errors and the first request after idle suspension. Preserve the distinction between provider documentation and measured cold-start latency.
 
@@ -61,5 +62,4 @@ Monitor free quotas, Atlas storage/connection usage and expired-demo cleanup. Ra
 
 ## Remaining blockers
 
-Repository URL or permission to create a new repository is pending. The user reports hosting sign-in is complete, and Render and Atlas tabs are visible. Browser automation detected concurrent user input, so account inspection is paused until the user finishes. No hosting resource or public URL has yet been verified. The selected free plans, account spending controls, Atlas credentials/network access and production cookie routing must be finalized before release.
-
+Render loaded the Blueprint from the public repository. The database connection string must be entered into the provider secret field. The service outbound addresses must be allowed in Atlas. Resolve the [Vercel build failure](https://vercel.com/mohsin743hawaldar-6100s-projects/employee-management-app/D6bJdMLV7PqkgBZXaZb6uKxNuoE4) and verify both services on their public domains before advertising the release.
