@@ -1,2 +1,16 @@
-node_modules
+node_modules/
 .env
+.env.*
+!.env.example
+dist/
+test-results/
+playwright-report/
+coverage/
+*.log
+.cache/
+.vercel/
+*.pem
+*.key
+
+
+dist-e2e/
