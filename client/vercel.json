@@ -12,7 +12,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://employeehub-api-a7su.onrender.com/api/:path*"
+      "destination": "/api/gateway?__route=:path*"
     },
     {
       "source": "/(.*)",
