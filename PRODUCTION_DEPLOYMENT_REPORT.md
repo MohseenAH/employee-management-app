@@ -41,10 +41,13 @@ The database name in the setup example is for new installations. Pointing this d
 | Session cookie | Through the canonical frontend, the API issued an HttpOnly, Secure, SameSite=Lax refresh cookie restricted to `/api/auth`. Both observed initial cookies had a 60-minute lifetime. |
 | Session restoration and logout | Two independent sessions returned 200 for their bearer profile and rotated the cookie on refresh. Logout returned 204. Refresh with the logged-out cookie returned 401. Cookie values and bearer tokens were kept out of verification output. |
 | Demo isolation | Two independent workspaces each listed the four seeded departments with disjoint document IDs. |
+| One-hour expiry and cleanup | A fresh Employee demo issued at 11:40 IST had a 12:40 IST expiry. Atlas returned its synthetic employee by exact ID before expiry. After the full hour, an explicit refresh with the original cookie returned 401. A later read of the same collection and ID showed zero records. This checks both session rejection and database cleanup. |
 | Public pages and errors | Direct requests to the canonical landing page and `/app/reports` returned 200 with the EmployeeHub document title. The proxied OpenAPI document returned 200 with the EmployeeHub API title. An anonymous profile request returned JSON 401 and an unknown authentication route returned JSON 404. |
 | Chromium workflows | All four tests in `client/e2e/workspace.spec.ts` and `operations.spec.ts` passed against the canonical public URL in 1.9 minutes, using the installed Chromium executable and a remote base URL with no local web server. |
 | Admin workflows | Verified reload restored the session, employee creation/editing, department creation/editing, marking and correcting attendance with a reason, archiving, persistence of historical attendance, audit history and CSV downloads. |
 | Employee and HR workflows | At 390px the employee submitted and cancelled personal leave and was routed back to the personal dashboard from a restricted URL. In a separate HR demo, the manager approved a seeded pending request and opened reports. Separate role demos intentionally use different data. |
+| After an idle interval | After more than 15 minutes without verification traffic, a fresh 390px Chromium session received a demo sign-in response in 5.97 seconds and displayed the employee dashboard in 6.56 seconds from navigation. This is one end-to-end observation. The provider's instance suspension state was not measured. |
+| Second idle interval | After approximately 40 additional minutes without verification traffic, a direct readiness request returned 200 and `{"status":"ready"}` in 23.66 seconds. |
 
 ## Maintenance and redeployment
 
