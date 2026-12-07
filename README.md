@@ -2,9 +2,11 @@
 
 EmployeeHub is a single-organization workforce management application built with React, TypeScript, Express and MongoDB. A reviewer can mark attendance, approve leave and follow a change into the audit log using the same application and database rules as a live team.
 
-**Public demo URL** · Pending deployment. The local recruiter demo runs at [127.0.0.1:4173](http://127.0.0.1:4173) after startup.
+**[Open the live EmployeeHub demo](https://employee-management-app-by-mh.vercel.app)** and choose **Try demo** for an Admin, HR Manager or Employee workspace. Each session has its own synthetic data and expires after one hour. The first request after an idle period can take longer while the free API wakes up.
 
 **Verified locally** · 26 API and policy tests, seven Chromium tests, both themes and six viewport widths. See the [final audit](FINAL_PORTFOLIO_AUDIT.md) for the evidence and limits.
+
+**Verified in production on 7 December 2026** · Four Chromium workflows passed against the public deployment, including a 390px employee session. The API also passed checks for database readiness, credentialed CORS, refresh-cookie rotation, logout and demo isolation. [Production deployment report](PRODUCTION_DEPLOYMENT_REPORT.md)
 
 ![Administrator dashboard with live headcount, attendance trends and pending requests](docs/screenshots/overview.png)
 
@@ -108,14 +110,14 @@ Liveness is `GET /health`. Readiness is `GET /ready` and returns 503 on failed d
 
 ## Deployment
 
-The [production deployment report](PRODUCTION_DEPLOYMENT_REPORT.md) tracks account blockers and public verification. The root `render.yaml` selects the Free instance plan and prompts for deployment-specific values.
+The [production deployment report](PRODUCTION_DEPLOYMENT_REPORT.md) records the public endpoints and release checks. The root `render.yaml` selects the Free instance plan.
 
-The example below uses Vercel for the static frontend, a Render Node web service for Express and a MongoDB Atlas replica set. Substitute your own domains in the environment values. Keep the frontend and API on HTTPS subdomains of the same site when possible.
+Vercel serves the static frontend and forwards same-origin `/api` requests to Express on Render. Render connects to an Atlas replica set. Database credentials and the JWT signing secret belong on Render.
 
 1. **Prepare Atlas.** Create a cluster supporting transactions and a database user with read/write privileges on the application database. Allow the API service's outbound IP addresses in the project network access list. Copy the Node driver SRV URI, percent-encode credentials as needed, and include the application database name before the query string, for example `mongodb+srv://<user>:<password>@<cluster>/employeehub?retryWrites=true&w=majority`. The application creates collections and indexes during startup. [Atlas connection guide](https://www.mongodb.com/docs/atlas/connect-to-database-deployment/)
 2. **Create the API service.** Connect this repository to a Node web service. Select root directory `server`, Node 24, build command `npm ci --omit=dev`, start command `npm start` and health-check path `/ready`. Let the host supply `PORT`. Configure the backend environment below. Use the actual proxy topology to set `TRUST_PROXY_HOPS` so the demo/login quotas apply to the intended client IP. [Express on Render](https://render.com/docs/deploy-node-express-app)
 3. **Set backend variables.** Set `MONGO_URI`, `JWT_SECRET` (generate at least 32 random bytes), `NODE_ENV=production`, `CLIENT_ORIGINS=https://<frontend-domain>`, `ORG_TIMEZONE=Asia/Kolkata` or your IANA zone, and `DEMO_ENABLED=true` for a public recruiter demo. Set `COOKIE_SAMESITE=lax` for same-site subdomains. If the frontend and API use unrelated domains, use `none` over HTTPS and test in browsers that restrict third-party cookies. Use exact approved origins, without paths or trailing slashes.
-4. **Deploy the frontend.** Import the same repository in Vercel. Set root directory `client`, framework preset Vite, Node 24, install command `npm ci`, build command `npm run build` and output directory `dist`. Set `VITE_API_BASE_URL=https://<api-domain>/api`, `VITE_DEMO_ENABLED=true` and optionally `VITE_GITHUB_URL` to the public repository. Redeploy after changing Vite variables. The checked-in `client/vercel.json` supplies the SPA rewrite. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite)
+4. **Deploy the frontend.** Import the repository in Vercel with root directory `client`, Vite preset and Node 24. The checked-in `client/vercel.json` installs the locked build dependencies with `npm ci --include=dev`, runs `npm run build` and publishes `dist`. It sets `VITE_API_BASE_URL=/api`, allows 90 seconds for the API to wake and routes API requests before the SPA fallback. When deploying a fork, update the Render rewrite destination and set `CLIENT_ORIGINS` in the Blueprint to the canonical production origin after all redirects. Redeploy after changing Vite variables. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite)
 5. **Provision the live organization if needed.** Render Free has no service shell. Run `npm run bootstrap --prefix server` from a trusted local terminal with the production `MONGO_URI` and temporary `BOOTSTRAP_EMAIL` and `BOOTSTRAP_PASSWORD`. Allow the terminal IP in Atlas for this operation. Remove the provisioning variables afterwards. The role-based recruiter demo needs no bootstrap credentials.
 6. **Verify the deployed pair.** Check the API's `/health`, `/ready` and `/api/openapi.json`. Open a nested frontend route directly, sign in or launch a demo, reload, then sign out. In browser network tools verify the exact allowlisted origin, credentialed response and an HttpOnly, Secure refresh cookie at `/api/auth`. Open a second private browser context and check demo isolation. Publish the public URL in this README after those checks pass.
 

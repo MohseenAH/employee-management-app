@@ -1,65 +1,56 @@
-# EmployeeHub production deployment report
+# EmployeeHub production deployment
 
-Status on 6 December 2026 — release commit 647511e published on main. Hosted CI passed. Public application verification is pending.
+**Release verification · 7 December 2026**
 
-| Item | Status |
+| Public endpoint | Purpose |
 | --- | --- |
-| Frontend URL | [Existing Vercel domain](https://employee-management-app-mauve-ten.vercel.app) serves the prior application. The build for 647511e failed. |
-| Backend URL | Pending Render deployment |
-| Database | Dedicated EmployeeHub project, Cluster0, Atlas Free in AWS Mumbai. Database credential, network allowlist and live transaction verification pending. |
-| GitHub and hosted CI | Pushed 647511e to [main](https://github.com/MohseenAH/employee-management-app). [Hosted CI passed](https://github.com/MohseenAH/employee-management-app/actions/runs/47612626763). |
-| Public HTTPS verification | Existing domain returned 200 at / with the previous title and 404 at /app/reports and /api/openapi.json. The local audit results are recorded separately in FINAL_PORTFOLIO_AUDIT.md. |
+| [EmployeeHub](https://employee-management-app-by-mh.vercel.app) | Canonical recruiter frontend. Choose **Try demo** and select a role. |
+| [API health](https://employeehub-api-a7su.onrender.com/health) | Express liveness |
+| [Database readiness](https://employeehub-api-a7su.onrender.com/ready) | Express pings the live MongoDB database |
+| [API reference](https://employee-management-app-by-mh.vercel.app/api/openapi.json) | OpenAPI JSON through the same-origin Vercel route |
 
-## Hosting selection and cost controls
+The [application release commit](https://github.com/MohseenAH/employee-management-app/commit/e48eb7ddeb5aa96e2e1b15f91a74e8d97890bcf5) passed [hosted CI](https://github.com/MohseenAH/employee-management-app/actions/runs/47760777434) and [deployed to Vercel](https://vercel.com/mohsin743hawaldar-6100s-projects/employee-management-app/7EYWRZEgPcrwnHfk75zYmchtNpai). The Render Blueprint synchronized the canonical origin and cookie settings on the existing Free service.
 
-Use a personal Vercel Hobby project, a Render Free Node web service and an Atlas Free cluster using Atlas Core. Render Free provides 750 instance hours shared across the workspace, sleeps after 15 idle minutes and can take about a minute to wake. Usage beyond bandwidth/build allowances can incur charges when a payment method is present. For a zero-cost release, confirm the account has no payment method or enforce applicable zero spending controls before activation. Free service shells and one-off jobs are unavailable. [Render limits](https://render.com/docs/free)
+## Deployment blockers and fixes
 
-Vercel Hobby provides the static frontend and has usage quotas. A personal repository is appropriate for its Git integration. Atlas Free provides a three-node replica set, which matches the application's transaction topology requirement. Its aggregation and resource limits must be respected. Actual attendance, leave and demo transactions still need testing on the selected cluster. Keep optional Atlas paid backups disabled. [Vercel Hobby](https://vercel.com/docs/plans/hobby), [Atlas Free limits](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/), [Atlas backup pricing](https://www.mongodb.com/docs/atlas/backup/cloud-backup/free-cluster-backup/)
+- Vercel originally ran Vite from the repository root, which has no npm manifest. During recovery, the project had the correct client root but a development-server build override. The project now builds the TypeScript/Vite client from its own lockfile with the settings below.
+- Atlas lacked both Render outbound networks. The service reported a TLS alert and no selectable primary. After both ranges became active and Render redeployed, the existing database URI worked. Startup completed on Node 24.14.0 with MongoDB driver 7.9.1 and Mongoose 9.13.2. Readiness and transaction-backed demo seeding succeeded without a TLS or driver change.
+- The former Vercel hostname returns HTTP 307 to the canonical hostname above. The browser sent the canonical origin, while Render trusted the former address. Initial public browser tests failed with an untrusted-origin response. A temporary forwarding function did not address the redirect and was removed. The release uses a same-origin external rewrite and a single exact canonical origin.
 
-## Prepared configuration
+## Hosting configuration
 
-The root render.yaml explicitly selects plan free, Node 24.14.0, root server, npm ci --omit=dev, npm start and readiness path /ready. Render generates the signing secret. Database connection, exact frontend origin and trusted proxy-hop count are supplied through dashboard prompts. Select an available region near the Atlas cluster. [Blueprint specification](https://render.com/docs/blueprint-spec)
-
-| Backend environment | Value or source |
+| Component | Deployed configuration |
 | --- | --- |
-| NODE_ENV | production |
-| NODE_VERSION | 24.14.0 |
-| MONGO_URI | Atlas driver SRV URI with employeehub database name, entered privately in Render |
-| JWT_SECRET | Render-generated 256-bit value |
-| CLIENT_ORIGINS | Actual HTTPS Vercel production origin |
-| ORG_TIMEZONE | Asia/Kolkata |
-| DEMO_ENABLED | true |
-| COOKIE_SAMESITE | none for direct requests across unrelated Vercel and Render domains |
-| TRUST_PROXY_HOPS | Set after confirming the actual proxy path |
-| PORT | Supplied by Render |
+| Vercel | Root `client`, framework Vite, Node 24, install `npm ci --include=dev`, build `npm run build`, output `dist` |
+| Browser API | `VITE_API_BASE_URL=/api`, `VITE_API_TIMEOUT_MS=90000`. The API rewrite targets the Render service before the SPA fallback. |
+| Render | Free Node service in Oregon. Root `server`, build `npm ci --omit=dev`, start `npm start`, health path `/ready`, provider-assigned `PORT` |
+| Express | `NODE_ENV=production`, `NODE_VERSION=24.14.0`, `CLIENT_ORIGINS=https://employee-management-app-by-mh.vercel.app`, `COOKIE_SAMESITE=lax`, `DEMO_ENABLED=true`, `ORG_TIMEZONE=Asia/Kolkata` |
+| Secrets and proxy | Keep `MONGO_URI` and Render-generated `JWT_SECRET` in Render. Configure `TRUST_PROXY_HOPS` for the actual trusted path. Express uses process-local rate limits. |
+| Atlas | Dedicated EmployeeHub project, Free Cluster0 in AWS Mumbai. The active database is `test`. Atlas Data Explorer showed all seven `hub_*` collections there. The service account uses SCRAM and currently has `readWriteAnyDatabase@admin`. |
+| Network access | Atlas showed both service ranges as Active: `74.220.48.0/24` and `74.220.56.0/24`. These are shared Render egress ranges. Existing unrelated access entries were preserved. |
 
-On Vercel select root client, framework Vite, Node 24, install npm ci, build npm run build and output dist. Set VITE_API_BASE_URL to the actual HTTPS backend URL ending in /api, VITE_API_TIMEOUT_MS=90000, VITE_DEMO_ENABLED=true and VITE_GITHUB_URL to the selected repository. The existing vercel.json handles SPA routes. Vite variables are public and require a rebuild.
+The database name in the setup example is for new installations. Pointing this deployment at a different database would switch the dataset. Narrow the database user's privileges to read/write on the actual application database before storing real workforce data. Connection, index initialization and transaction checks verified that the configured URI works. Its secret value was never copied into the release record.
 
-Direct cross-site cookies may be blocked by browser privacy settings. If observed, use a same-origin /api rewrite through Vercel to the actual Render backend before the SPA rewrite, switch the frontend API address to /api and set SameSite=lax. Confirm forwarded Origin, client IP handling and Set-Cookie behavior on the actual route before releasing. The backend URL is required to finalize this routing. Vercel currently documents a 120-second proxy timeout. [Vercel limits](https://vercel.com/docs/limits)
+## Public verification
 
-In Atlas, use an application database user and allow the Render service's listed outbound addresses. The recruiter demo requires no production administrator. If needed later, run npm run bootstrap --prefix server from a trusted local terminal with the production database URI and temporary bootstrap variables. Temporarily allow that terminal IP in Atlas and remove it afterwards.
-
-## Verification record
-
-| Check | Result in this deployment phase |
+| Check | Result |
 | --- | --- |
-| Existing release documents and deployment files | Reviewed |
-| Credential environment/file check | No matching deployment credential environment variables. Only example environment files were present in client and server. |
-| Secret-pattern check | No matches for checked GitHub/AWS tokens, private-key headers or credential-bearing MongoDB URIs in publishable source |
-| Git exclusions | Local environments, Vercel metadata, cache and build output are ignored |
-| Documentation images | All 12 screenshot files are present |
-| Client production build and lint | Passed after configurable timeout change |
-| Hosted workflow | GitHub Actions completed successfully for the release commit |
-| Public workflows | Blocked by the failed Vercel build and pending Render/Atlas connection |
-
-Before publishing live links, record the actual results for landing and deep links, all three demo roles, refresh restoration, cookie flags, CORS/CSRF rejection, employee create/edit, attendance corrections, employee leave submission and independent approval, transactional rollback, isolation, one-hour expiry and TTL cleanup, mobile layout, API errors and the first request after idle suspension. Preserve the distinction between provider documentation and measured cold-start latency.
+| Express and Atlas | Direct HTTPS `/health` returned 200 with `ok`. `/ready` returned 200 with `ready`. Seed transactions created separate demo workspaces. |
+| Browser API and CORS | Credentialed Render preflight from the canonical frontend returned 204, the exact allowed origin and credentials enabled. |
+| Origin and CSRF checks | Two independent refresh requests returned 403, one missing the application header and one carrying a foreign origin. |
+| Session cookie | Through the canonical frontend, the API issued an HttpOnly, Secure, SameSite=Lax refresh cookie restricted to `/api/auth`. Both observed initial cookies had a 60-minute lifetime. |
+| Session restoration and logout | Two independent sessions returned 200 for their bearer profile and rotated the cookie on refresh. Logout returned 204. Refresh with the logged-out cookie returned 401. Cookie values and bearer tokens were kept out of verification output. |
+| Demo isolation | Two independent workspaces each listed the four seeded departments with disjoint document IDs. |
+| Public pages and errors | Direct requests to the canonical landing page and `/app/reports` returned 200 with the EmployeeHub document title. The proxied OpenAPI document returned 200 with the EmployeeHub API title. An anonymous profile request returned JSON 401 and an unknown authentication route returned JSON 404. |
+| Chromium workflows | All four tests in `client/e2e/workspace.spec.ts` and `operations.spec.ts` passed against the canonical public URL in 1.9 minutes, using the installed Chromium executable and a remote base URL with no local web server. |
+| Admin workflows | Verified reload restored the session, employee creation/editing, department creation/editing, marking and correcting attendance with a reason, archiving, persistence of historical attendance, audit history and CSV downloads. |
+| Employee and HR workflows | At 390px the employee submitted and cancelled personal leave and was routed back to the personal dashboard from a restricted URL. In a separate HR demo, the manager approved a seeded pending request and opened reports. Separate role demos intentionally use different data. |
 
 ## Maintenance and redeployment
 
-Push reviewed commits to the chosen repository and inspect GitHub Actions. Redeploy the connected Vercel and Render services, then check API /ready and browser session restoration. Update Vite variables before rebuilding when public hostnames change. Update CLIENT_ORIGINS with the exact approved production origin. Keep signing material and the Atlas URI in provider secret storage.
-
-Monitor free quotas, Atlas storage/connection usage and expired-demo cleanup. Rate limits reset when the API process restarts. Resume an Atlas cluster if the provider pauses it for inactivity. Rotate database credentials privately in Atlas and Render, then restart the API and check readiness. Signing-secret rotation invalidates existing access JWTs. Revert a faulty application commit and redeploy both services, preserving the database and its historical records.
-
-## Remaining blockers
-
-Render loaded the Blueprint from the public repository. The database connection string must be entered into the provider secret field. The service outbound addresses must be allowed in Atlas. Resolve the [Vercel build failure](https://vercel.com/mohsin743hawaldar-6100s-projects/employee-management-app/D6bJdMLV7PqkgBZXaZb6uKxNuoE4) and verify both services on their public domains before advertising the release.
+1. Push reviewed changes to `main` and check GitHub Actions. Vercel builds from `client`. A frontend configuration change needs a new production build.
+2. For a Blueprint change, open EmployeeHub in Render, sync the intended commit, review the proposed changes and apply them. Confirm the web service becomes Live and both public probes return 200. Use **Manual Deploy → Deploy latest commit** for an API redeploy if necessary.
+3. When a hostname changes, follow redirects to identify the canonical production origin. Update the exact allowlist in `render.yaml` and the rewrite destination in `client/vercel.json` as applicable. Test a fresh demo, reload a protected page, then sign out.
+4. If database connectivity fails, compare the service's **Connect → Outbound IP Addresses** with Atlas Network Access. Check cluster availability, the application database user's privileges and the private driver URI. Keep TLS certificate verification enabled. [Render outbound addresses](https://render.com/docs/outbound-ip-addresses)
+5. Track Vercel, Render and Atlas free-tier quotas and connection usage. Render Free services can sleep after 15 idle minutes; the frontend allows 90 seconds for API requests. The Oregon-to-Mumbai route adds latency. [Render Free limits](https://render.com/docs/free)
+6. Rotate credentials in the provider dashboards. For a rollback, revert the deployment change in Git and redeploy, retaining the existing database. No paid service was activated during this release.
